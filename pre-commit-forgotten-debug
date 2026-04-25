@@ -1,0 +1,53 @@
+#!/bin/bash
+#
+# pre-commit-forgotten-debug
+# v1.0.0
+# https://gitlab.com/keithford
+#
+# This is 'pre-commit' and would be placed in .git/hooks to check for very specific
+# text in the commit diff that would be considered debug. Or at least should prompt
+# the user to verify it is to be committed.
+
+# prep some colors for terminal
+whitebg=$(tput setab 7)
+red=$(tput setaf 1)
+green=$(tput setaf 2)
+rev=$(tput smso)
+bright=$(tput bold)
+normal=$(tput sgr0)
+
+# do we have any possible forgotten debug but only look at the diff
+c=`git diff --cached | egrep -c '^\+.*(// *kef|debugger|error_log|print_r|var_dump|var_export|console\.)'`
+if [ $c -gt 0 ]; then
+  echo " "
+  echo "${red}${bright}${whitebg}"
+  echo "                      "
+  echo "   FORGOTTEN DEBUG?   "
+  echo "                      ${normal}"
+
+  # show what we found per file
+  for i in `git diff --cached --name-only`; do
+      x=`git diff --cached $i | egrep -c '^\+.*(// *kef|debugger|error_log|print_r|var_dump|var_export|console\.)'`
+      if [ $x -gt 0 ]; then
+        echo "---------------  checking $i"
+        x=`git diff --cached $i | egrep '^\+.*(// *kef|debugger|error_log|print_r|var_dump|var_export|console\.)'`
+	echo "${green}$x${normal}"
+      fi
+  done
+  echo "check done"
+  echo " "
+
+  # do we continue with the commit or abort?
+  exec < /dev/tty
+  while true; do
+    printf "${red}${blink}Continue with commit? (y/n)${normal} "
+    read ans
+    case $ans in
+      [Yy] ) echo "Commit Continuing..."; exit 0;;
+      [Nn] ) echo "Commit Aborted!"; exit 1;;
+      * ) echo "Please anser y or n.";;
+    esac
+  echo " "
+  done
+  exit 1
+fi
